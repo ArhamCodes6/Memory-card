@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memory Click Game</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9ca3af;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      background: linear-gradient(180deg, #08111a 0%, #07101a 100%);
+      color: #e6eef8;
+      font-family: sans-serif;
+      padding: 24px;
+      min-height: 100vh;
+    }
+    .app{
+      max-width:960px;
+      margin:auto;
+      background: rgba(255,255,255,0.02);
+      border-radius:12px;
+      padding:16px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+    }
+    header{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    }
+    h1{ font-size:1.25rem; text-decoration: underline; text-underline-offset:6px; }
+    .scores{
+      display:flex;
+      gap:12px;
+    }
+    .scores div{
+      background: rgba(255,255,255,0.02);
+      padding:8px 12px;
+      border-radius:8px;
+      font-size:0.95rem;
+      color:var(--muted);
+    }
+    hr{
+      border:0;
+      height:1px;
+      background:linear-gradient(90deg, transparent, rgba(255,255,255,0.04), transparent);
+      margin:12px 0;
+    }
+    .board{
+      display:grid;
+      gap:12px;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    }
+    .card{
+      background:var(--card);
+      border:1px solid rgba(255,255,255,0.03);
+      border-radius:10px;
+      padding:8px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      cursor:pointer;
+      transition: transform .16s ease, box-shadow .16s ease;
+    }
+    .card:hover{
+      transform: translateY(-6px);
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+    }
+    .card img{
+      width:100%;
+      aspect-ratio: 1/1;
+      object-fit:cover;
+      border-radius:8px;
+    }
+    .card-title{
+      margin-top:8px;
+      text-transform:capitalize;
+      font-weight:600;
+    }
+    footer{
+      margin-top:12px;
+      text-align:center;
+      color:var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Memory Click Game</h1>
+      <div class="scores">
+        <div id="score">Score: 0</div>
+        <div id="best">Best Score: 0</div>
+      </div>
+    </header>
+    <hr>
+    <main>
+      <div id="board" class="board"></div>
+    </main>
+    <footer>
+      <small>Click unique cards — don't click the same one twice!</small>
+    </footer>
+  </div>
+
+  <script>
+    const board = document.getElementById('board');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+
+    let cards = [];
+    let clickedIds = new Set();
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem('bestScore')) || 0;
+
+    bestEl.textContent = `Best Score: ${bestScore}`;
+
+    async function fetchPokemons() {
+      try {
+        const res = await fetch('https://pokeapi.co/api/v2/pokemon?limit=12');
+        const data = await res.json();
+        const details = await Promise.all(
+          data.results.map(async p => {
+            const r = await fetch(p.url);
+            const d = await r.json();
+            const image =
+              d.sprites.other['official-artwork'].front_default ||
+              d.sprites.front_default || '';
+            return { id: d.id, name: d.name, image };
+          })
+        );
+        cards = shuffle(details);
+        renderCards();
+      } catch (err) {
+        board.innerHTML = `<div style="color:red">Error: ${err.message}</div>`;
+      }
+    }
+
+    function shuffle(array) {
+      const a = [...array];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function renderCards() {
+      board.innerHTML = '';
+      cards.forEach(c => {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'card';
+        cardEl.innerHTML = `
+          <img src="${c.image}" alt="${c.name}">
+          <div class="card-title">${c.name}</div>
+        `;
+        cardEl.addEventListener('click', () => handleCardClick(c.id));
+        board.appendChild(cardEl);
+      });
+    }
+
+    function handleCardClick(id) {
+      cards = shuffle(cards);
+      renderCards();
+
+      if (clickedIds.has(id)) {
+        // reset
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem('bestScore', bestScore);
+          bestEl.textContent = `Best Score: ${bestScore}`;
+        }
+        score = 0;
+        clickedIds.clear();
+      } else {
+        clickedIds.add(id);
+        score++;
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem('bestScore', bestScore);
+        }
+      }
+
+      scoreEl.textContent = `Score: ${score}`;
+      bestEl.textContent = `Best Score: ${bestScore}`;
+    }
+
+    fetchPokemons();
+  </script>
+</body>
+</html>
